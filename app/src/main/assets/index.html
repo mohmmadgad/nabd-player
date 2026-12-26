@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نبض بلاير — مشغل موسيقى وفيديو بدون إنترنت</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            cairo: ['Cairo', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            obsidian: '#09090d',
+            surface: '#12121a',
+            card: '#171722',
+            brand: {
+              DEFAULT: '#ff6a00',
+              light: '#ff8e38',
+              dark: '#cc5200',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+      background-color: #09090d;
+      color: #f4f4f6;
+      overflow-x: hidden;
+    }
+    .glow-orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(110px);
+      pointer-events: none;
+      opacity: 0.22;
+      z-index: 0;
+    }
+    .glass-card {
+      background: linear-gradient(160deg, rgba(28, 28, 40, 0.85), rgba(16, 16, 24, 0.92));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(12px);
+    }
+    .glass-card:hover {
+      border-color: rgba(255, 106, 0, 0.42);
+    }
+    .orange-btn {
+      background: linear-gradient(135deg, #ff7b1a, #e85600);
+      box-shadow: 0 10px 30px -10px rgba(255, 106, 0, 0.65);
+    }
+    .orange-btn:hover {
+      background: linear-gradient(135deg, #ff8f3a, #ff6200);
+      transform: translateY(-1px);
+    }
+    /* Custom EQ slider */
+    input[type="range"].eq-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].eq-slider::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.12);
+    }
+    input[type="range"].eq-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -6px;
+      height: 18px;
+      width: 18px;
+      border-radius: 9999px;
+      background: #ff6a00;
+      border: 2px solid #fff;
+      box-shadow: 0 0 12px rgba(255, 106, 0, 0.7);
+    }
+    input[type="range"].eq-slider::-moz-range-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.12);
+    }
+    input[type="range"].eq-slider::-moz-range-thumb {
+      height: 18px;
+      width: 18px;
+      border-radius: 9999px;
+      background: #ff6a00;
+      border: 2px solid #fff;
+      box-shadow: 0 0 12px rgba(255, 106, 0, 0.7);
+    }
+    .bar-anim {
+      transition: height 80ms ease;
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+    .float-slow {
+      animation: floatSlow 5s ease-in-out infinite;
+    }
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .spin-playing {
+      animation: spinSlow 9s linear infinite;
+    }
+    .spin-paused {
+      animation: spinSlow 9s linear infinite;
+      animation-play-state: paused;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-brand selection:text-white">
+
+  <!-- Ambient Glow Orbs -->
+  <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
+    <div class="glow-orb w-96 h-96 bg-orange-600 -top-24 -right-24"></div>
+    <div class="glow-orb w-80 h-80 bg-amber-500 top-[45%] -left-28 opacity-15"></div>
+    <div class="glow-orb w-96 h-96 bg-orange-700 bottom-0 right-1/3 opacity-10"></div>
+  </div>
+
+  <!-- Navbar -->
+  <header class="sticky top-0 z-40 border-b border-white/5 bg-obsidian/80 backdrop-blur-xl">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <a href="#top" class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-xl orange-btn flex items-center justify-center">
+          <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M8 5.14v14l11-7-11-7z"/>
+          </svg>
+        </div>
+        <span class="text-xl font-extrabold tracking-tight text-white">نبض<span class="text-brand-light"> بلاير</span></span>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-7 text-sm font-semibold text-zinc-300">
+        <a href="#features" class="hover:text-brand-light transition-colors">المميزات</a>
+        <a href="#preview" class="hover:text-brand-light transition-colors">المعاينة الصوتية</a>
+        <a href="#download" class="hover:text-brand-light transition-colors">التحميل</a>
+        <a href="#termux" class="hover:text-brand-light transition-colors">التشغيل على Termux</a>
+      </nav>
+
+      <div class="flex items-center gap-2.5">
+        <button id="navDownloadBtn" type="button" class="orange-btn text-white text-sm font-bold px-4 py-2 rounded-xl transition-all flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/>
+          </svg>
+          <span>تحميل</span>
+        </button>
+        <button id="mobileMenuBtn" type="button" aria-label="القائمة" class="md:hidden p-2 rounded-xl border border-white/10 text-zinc-200 hover:bg-white/5">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Menu -->
+    <div id="mobileMenu" class="hidden md:hidden border-t border-white/5 bg-surface/95 px-4 py-3 space-y-2 text-sm font-semibold text-zinc-200">
+      <a href="#features" class="mobile-link block py-2 px-3 rounded-lg hover:bg-white/5">المميزات</a>
+      <a href="#preview" class="mobile-link block py-2 px-3 rounded-lg hover:bg-white/5">المعاينة الصوتية</a>
+      <a href="#download" class="mobile-link block py-2 px-3 rounded-lg hover:bg-white/5">التحميل</a>
+      <a href="#termux" class="mobile-link block py-2 px-3 rounded-lg hover:bg-white/5">التشغيل على Termux</a>
+    </div>
+  </header>
+
+  <main id="top" class="relative z-10">
+
+    <!-- Hero Section -->
+    <section class="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-16 lg:pt-20 lg:pb-24">
+      <div class="grid lg:grid-cols-12 gap-12 items-center">
+        <!-- Text -->
+        <div class="lg:col-span-7 text-center lg:text-right">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand/10 border border-brand/30 text-brand-light text-xs font-bold mb-6">
+            <span class="w-2 h-2 rounded-full bg-brand animate-pulse"></span>
+            الإصدار 4.2 — يعمل بدون إنترنت 100%
+          </div>
+
+          <h1 class="text-4xl sm:text-5xl lg:text-6xl font-black leading-[1.2] text-white mb-6">
+            موسيقاك وفيديوهاتك
+            <span class="block text-transparent bg-clip-text bg-gradient-to-l from-orange-400 via-brand to-amber-300">
+              بجودة نقية وبدون نت
+            </span>
+          </h1>
+
+          <p class="text-base sm:text-lg text-zinc-400 leading-relaxed max-w-xl mx-auto lg:mx-0 mb-8">
+            مشغل أندرويد خفيف وسريع يشغل كل صيغ الصوت والفيديو بدون استهلاك بيانات، مع معادل صوت احترافي ونافذة عائمة تفضل شغالة فوق أي تطبيق تاني.
+          </p>
+
+          <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5 mb-8">
+            <button id="heroDownloadBtn" type="button" class="w-full sm:w-auto orange-btn text-white font-bold text-base px-8 py-4 rounded-2xl transition-all flex items-center justify-center gap-3">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/>
+              </svg>
+              <span>تحميل مباشر APK (14.8 MB)</span>
+            </button>
+            <a href="#preview" class="w-full sm:w-auto px-7 py-4 rounded-2xl border border-white/15 bg-white/5 hover:bg-white/10 text-white font-bold text-base transition-all flex items-center justify-center gap-2">
+              <svg class="w-5 h-5 text-brand-light" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M8 5.14v14l11-7-11-7z"/>
+              </svg>
+              <span>جرب المعاينة الصوتية</span>
+            </a>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center lg:justify-start gap-6 text-xs sm:text-sm text-zinc-400">
+            <div class="flex items-center gap-2">
+              <span class="text-brand-light font-bold">★ 4.8</span>
+              <span>تقييم المستخدمين</span>
+            </div>
+            <div class="h-4 w-px bg-white/10"></div>
+            <div>+50 صيغة صوت وفيديو</div>
+            <div class="h-4 w-px bg-white/10"></div>
+            <div>أندرويد 8.0 فأحدث</div>
+          </div>
+        </div>
+
+        <!-- Phone Mockup -->
+        <div class="lg:col-span-5 flex justify-center">
+          <div class="relative w-full max-w-[310px] float-slow">
+            <div class="absolute inset-0 bg-gradient-to-tr from-orange-600/35 via-transparent to-amber-400/20 blur-2xl rounded-[3rem] -z-10"></div>
+            <div class="rounded-[2.6rem] p-3 bg-gradient-to-b from-zinc-700/60 to-zinc-900 border border-white/15 shadow-2xl">
+              <div class="rounded-[2.1rem] bg-obsidian p-5 overflow-hidden border border-white/5">
+                <!-- Status bar -->
+                <div class="flex items-center justify-between text-[11px] text-zinc-400 mb-5 px-1">
+                  <span>9:41</span>
+                  <span class="w-16 h-4 rounded-full bg-zinc-900 border border-white/5"></span>
+                  <span>100%</span>
+                </div>
+
+                <!-- Disc visual -->
+                <div class="relative mx-auto w-44 h-44 rounded-full bg-gradient-to-tr from-zinc-900 via-zinc-800 to-zinc-700 p-2 shadow-inner mb-6 flex items-center justify-center">
+                  <div id="heroDisc" class="spin-paused w-full h-full rounded-full bg-[radial-gradient(circle_at_center,_#ff6a00_0%,_#ff6a00_18%,_#1e1e29_19%,_#121218_55%,_#242433_56%,_#0d0d13_100%)] flex items-center justify-center border border-white/10">
+                    <div class="w-7 h-7 rounded-full bg-obsidian border-2 border-brand-light/70"></div>
+                  </div>
+                  <div class="absolute -bottom-2 bg-card border border-brand/40 text-brand-light text-[10px] font-bold px-2.5 py-0.5 rounded-full">
+                    FLAC · بدون نت
+                  </div>
+                </div>
+
+                <!-- Track title -->
+                <div class="text-center mb-5">
+                  <h3 class="text-lg font-extrabold text-white">ليلة هادئة</h3>
+                  <p class="text-xs text-zinc-400">معاينة تفاعلية مباشرة</p>
+                </div>
+
+                <!-- Mini waveform -->
+                <div id="heroWave" class="flex items-end justify-center gap-1 h-10 mb-5">
+                  <span class="bar-anim w-1.5 rounded-full bg-brand/60" style="height:35%"></span>
+                  <span class="bar-anim w-1.5 rounded-full bg-brand" style="height:70%"></span>
+                  <span class="bar-anim w-1.5 rounded-full bg-amber-400" style="height:50%"></span>
+                  <span class="bar-anim w-1.5 rounded-full bg-brand" style="height:90%"></span>
+                  <span class="bar-anim w-1.5 rounded-full bg-orange-300" style="height:60%"></span>
+                  <span class="bar-anim w-1.5 rounded-full bg-brand" style="height:80%"></span>
+                  <span class="bar-anim w-1.5 rounded-full bg-brand/70" style="height:40%"></span>
+                  <span class="bar-anim w-1.5 rounded-full bg-amber-400" style="height:65%"></span>
+                  <span class="bar-anim w-1.5 rounded-full bg-brand" style="height:45%"></span>
+                  <span class="bar-anim w-1.5 rounded-full bg-brand/50" style="height:30%"></span>
+                </div>
+
+                <!-- Controls -->
+                <div class="flex items-center justify-center gap-5">
+                  <button id="heroPrevBtn" type="button" aria-label="السابق" class="text-zinc-400 hover:text-white transition-colors">
+                    <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                  </button>
+                  <button id="heroPlayBtn" type="button" aria-label="تشغيل أو إيقاف" class="w-13 h-13 p-3.5 rounded-full orange-btn text-white transition-transform active:scale-95">
+                    <svg id="heroPlayIcon" class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+                  </button>
+                  <button id="heroNextBtn" type="button" aria-label="التالي" class="text-zinc-400 hover:text-white transition-colors">
+                    <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Feature Cards -->
+    <section id="features" class="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20">
+      <div class="text-center max-w-2xl mx-auto mb-12">
+        <h2 class="text-3xl sm:text-4xl font-black text-white mb-4">كل اللي تحتاجه في مشغل واحد</h2>
+        <p class="text-zinc-400 text-sm sm:text-base">مصمم للأداء السريع على كل موبايلات الأندرويد، بدون إعلانات مزعجة وبدون ما يخلص الباقة.</p>
+      </div>
+
+      <div class="grid md:grid-cols-3 gap-6">
+        <!-- Card 1: Format Support -->
+        <article class="glass-card rounded-3xl p-7 transition-all duration-300 flex flex-col">
+          <div class="w-12 h-12 rounded-2xl bg-brand/15 border border-brand/30 text-brand-light flex items-center justify-center mb-5">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
+            </svg>
+          </div>
+          <h3 class="text-xl font-extrabold text-white mb-2.5">دعم شامل للصيغ</h3>
+          <p class="text-sm text-zinc-400 leading-relaxed mb-5">
+            شغل أي ملف صوت أو فيديو عندك على الجهاز من غير تحويل صيغ، بدعم تسريع الهاردوير للـ HD و4K.
+          </p>
+          <div class="mt-auto flex flex-wrap gap-2">
+            <span class="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-xs font-bold text-zinc-200">MP3</span>
+            <span class="px-2.5 py-1 rounded-lg bg-brand/15 border border-brand/30 text-xs font-bold text-brand-light">FLAC</span>
+            <span class="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-xs font-bold text-zinc-200">WAV</span>
+            <span class="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-xs font-bold text-zinc-200">AAC</span>
+            <span class="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-xs font-bold text-zinc-200">MKV</span>
+            <span class="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-xs font-bold text-zinc-200">MP4</span>
+            <span class="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-xs font-bold text-zinc-200">AVI</span>
+          </div>
+        </article>
+
+        <!-- Card 2: Equalizer -->
+        <article class="glass-card rounded-3xl p-7 transition-all duration-300 flex flex-col">
+          <div class="w-12 h-12 rounded-2xl bg-brand/15 border border-brand/30 text-brand-light flex items-center justify-center mb-5">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+            </svg>
+          </div>
+          <h3 class="text-xl font-extrabold text-white mb-2.5">معادل صوت احترافي</h3>
+          <p class="text-sm text-zinc-400 leading-relaxed mb-5">
+            5 نطاقات تردد مع أوضاع جاهزة وتعزيز Bass ومحيط صوتي، تقدر تختار منها وتسمع الفرق فورًا في المعاينة تحت.
+          </p>
+          <div class="mt-auto flex flex-wrap gap-2">
+            <button type="button" data-preset="bass" class="preset-jump px-3 py-1.5 rounded-xl bg-white/5 hover:bg-brand/20 border border-white/10 hover:border-brand/40 text-xs font-bold text-zinc-200 transition-colors">بيس قوي</button>
+            <button type="button" data-preset="pop" class="preset-jump px-3 py-1.5 rounded-xl bg-white/5 hover:bg-brand/20 border border-white/10 hover:border-brand/40 text-xs font-bold text-zinc-200 transition-colors">بوب</button>
+            <button type="button" data-preset="rock" class="preset-jump px-3 py-1.5 rounded-xl bg-white/5 hover:bg-brand/20 border border-white/10 hover:border-brand/40 text-xs font-bold text-zinc-200 transition-colors">روك</button>
+            <button type="button" data-preset="vocal" class="preset-jump px-3 py-1.5 rounded-xl bg-white/5 hover:bg-brand/20 border border-white/10 hover:border-brand/40 text-xs font-bold text-zinc-200 transition-colors">صوت نقي</button>
+          </div>
+        </article>
+
+        <!-- Card 3: Floating Window -->
+        <article class="glass-card rounded-3xl p-7 transition-all duration-300 flex flex-col">
+          <div class="w-12 h-12 rounded-2xl bg-brand/15 border border-brand/30 text-brand-light flex items-center justify-center mb-5">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+            </svg>
+          </div>
+          <h3 class="text-xl font-extrabold text-white mb-2.5">النافذة العائمة (PiP)</h3>
+          <p class="text-sm text-zinc-400 leading-relaxed mb-5">
+            كمل مشاهدة الفيديو أو سماع التراك وأنت بتتصفح تطبيقاتك التانية، وحرك النافذة في أي ركن من الشاشة براحتك.
+          </p>
+          <button id="togglePipBtn" type="button" class="mt-auto w-full py-2.5 px-4 rounded-xl bg-brand/15 hover:bg-brand/25 border border-brand/40 text-brand-light text-sm font-bold transition-colors flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <rect x="3" y="4" width="18" height="16" rx="2"/>
+              <rect x="11" y="11" width="7" height="6" rx="1" fill="currentColor" stroke="none"/>
+            </svg>
+            <span>جرب النافذة العائمة الآن</span>
+          </button>
+        </article>
+      </div>
+    </section>
+
+    <!-- Interactive Audio Preview & Live Equalizer -->
+    <section id="preview" class="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
+      <div class="glass-card rounded-[2rem] p-6 sm:p-10 border border-white/10">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+          <div>
+            <span class="text-xs font-bold text-brand-light tracking-wide">تجربة تفاعلية داخل المتصفح</span>
+            <h2 class="text-2xl sm:text-3xl font-black text-white mt-1">معاينة صوتية ومعادل مباشر</h2>
+          </div>
+          <div class="text-xs text-zinc-400 bg-white/5 border border-white/10 px-3.5 py-2 rounded-xl">
+            يولّد الصوت محليًا بـ Web Audio بدون تحميل أي ملفات
+          </div>
+        </div>
+
+        <div class="grid lg:grid-cols-12 gap-8 items-start">
+          <!-- Player controls -->
+          <div class="lg:col-span-6 space-y-5">
+            <!-- Track selector -->
+            <div class="grid grid-cols-3 gap-2.5" id="trackList">
+              <button type="button" data-track="0" class="track-btn p-3 rounded-2xl border border-brand bg-brand/15 text-right transition-all">
+                <div class="text-xs font-bold text-brand-light">01</div>
+                <div class="text-sm font-bold text-white truncate">ليلة هادئة</div>
+                <div class="text-[11px] text-zinc-400">Ambient</div>
+              </button>
+              <button type="button" data-track="1" class="track-btn p-3 rounded-2xl border border-white/10 bg-white/5 text-right hover:bg-white/10 transition-all">
+                <div class="text-xs font-bold text-zinc-400">02</div>
+                <div class="text-sm font-bold text-white truncate">نبض سريع</div>
+                <div class="text-[11px] text-zinc-400">Synth Beat</div>
+              </button>
+              <button type="button" data-track="2" class="track-btn p-3 rounded-2xl border border-white/10 bg-white/5 text-right hover:bg-white/10 transition-all">
+                <div class="text-xs font-bold text-zinc-400">03</div>
+                <div class="text-sm font-bold text-white truncate">وتر دافئ</div>
+                <div class="text-[11px] text-zinc-400">Lo-Fi Pad</div>
+              </button>
+            </div>
+
+            <!-- Live Visualizer Bars -->
+            <div class="rounded-2xl bg-obsidian/90 border border-white/5 p-5">
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <div id="nowPlayingTitle" class="text-base font-extrabold text-white">ليلة هادئة</div>
+                  <div id="nowPlayingSub" class="text-xs text-zinc-400">اضغط تشغيل لتجربة الصوت والمعادل</div>
+                </div>
+                <span id="audioStatusBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white/5 text-zinc-400">متوقف</span>
+              </div>
+
+              <div id="vizBars" class="flex items-end justify-between gap-1 h-24 pt-2">
+                <!-- 20 bars generated by JS -->
+              </div>
+
+              <!-- Progress bar -->
+              <div class="mt-4">
+                <div class="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                  <div id="progressFill" class="h-full bg-gradient-to-l from-amber-400 to-brand rounded-full transition-all duration-150" style="width: 0%"></div>
+                </div>
+                <div class="flex justify-between text-[11px] text-zinc-400 mt-1.5 font-mono">
+                  <span id="timeCurrent">00:00</span>
+                  <span>00:24</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Action buttons + Volume -->
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div class="flex items-center gap-3">
+                <button id="prevTrackBtn" type="button" aria-label="التراك السابق" class="w-11 h-11 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 flex items-center justify-center text-white transition-colors">
+                  <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                </button>
+                <button id="mainPlayBtn" type="button" class="orange-btn text-white font-bold px-7 py-3 rounded-2xl flex items-center gap-2 transition-all">
+                  <svg id="mainPlayIcon" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+                  <span id="mainPlayLabel">تشغيل المعاينة</span>
+                </button>
+                <button id="nextTrackBtn" type="button" aria-label="التراك التالي" class="w-11 h-11 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 flex items-center justify-center text-white transition-colors">
+                  <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+                </button>
+              </div>
+
+              <div class="flex items-center gap-2.5 flex-1 min-w-[140px] max-w-[180px]">
+                <svg class="w-4 h-4 text-zinc-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07"/>
+                </svg>
+                <input id="volumeSlider" type="range" min="0" max="1" step="0.02" value="0.65" aria-label="مستوى الصوت" class="eq-slider w-full" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 5-Band Equalizer -->
+          <div class="lg:col-span-6 rounded-2xl bg-obsidian/80 border border-white/5 p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <h3 class="text-base font-extrabold text-white">معادل الصوت (5 Bands)</h3>
+              <span id="activePresetLabel" class="text-xs font-bold text-brand-light">الوضع: عادي</span>
+            </div>
+
+            <!-- Presets -->
+            <div class="flex flex-wrap gap-2 mb-6" id="presetBar">
+              <button type="button" data-preset="flat" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-brand text-white border border-brand transition-all">عادي</button>
+              <button type="button" data-preset="bass" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white/5 text-zinc-300 border border-white/10 hover:bg-white/10 transition-all">بيس قوي</button>
+              <button type="button" data-preset="pop" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white/5 text-zinc-300 border border-white/10 hover:bg-white/10 transition-all">بوب</button>
+              <button type="button" data-preset="rock" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white/5 text-zinc-300 border border-white/10 hover:bg-white/10 transition-all">روك</button>
+              <button type="button" data-preset="vocal" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white/5 text-zinc-300 border border-white/10 hover:bg-white/10 transition-all">صوت نقي</button>
+            </div>
+
+            <!-- Sliders -->
+            <div class="space-y-4">
+              <div class="flex items-center gap-3">
+                <span class="w-12 text-xs font-mono text-zinc-400">60Hz</span>
+                <input type="range" min="-12" max="12" step="1" value="0" data-band="0" class="eq-slider eq-band flex-1" />
+                <span class="eq-val w-11 text-left text-xs font-mono text-brand-light">0 dB</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="w-12 text-xs font-mono text-zinc-400">230Hz</span>
+                <input type="range" min="-12" max="12" step="1" value="0" data-band="1" class="eq-slider eq-band flex-1" />
+                <span class="eq-val w-11 text-left text-xs font-mono text-brand-light">0 dB</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="w-12 text-xs font-mono text-zinc-400">910Hz</span>
+                <input type="range" min="-12" max="12" step="1" value="0" data-band="2" class="eq-slider eq-band flex-1" />
+                <span class="eq-val w-11 text-left text-xs font-mono text-brand-light">0 dB</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="w-12 text-xs font-mono text-zinc-400">3.6kHz</span>
+                <input type="range" min="-12" max="12" step="1" value="0" data-band="3" class="eq-slider eq-band flex-1" />
+                <span class="eq-val w-11 text-left text-xs font-mono text-brand-light">0 dB</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="w-12 text-xs font-mono text-zinc-400">14kHz</span>
+                <input type="range" min="-12" max="12" step="1" value="0" data-band="4" class="eq-slider eq-band flex-1" />
+                <span class="eq-val w-11 text-left text-xs font-mono text-brand-light">0 dB</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download CTA Section -->
+    <section id="download" class="max-w-5xl mx-auto px-4 sm:px-6 py-12">
+      <div class="rounded-[2rem] bg-gradient-to-l from-orange-600/20 via-card to-card border border-brand/30 p-8 sm:p-12 text-center">
+        <h2 class="text-3xl sm:text-4xl font-black text-white mb-3">جاهز تجرب نبض بلاير؟</h2>
+        <p class="text-zinc-300 text-sm sm:text-base max-w-xl mx-auto mb-7">
+          ملف APK خفيف، بدون إعلانات، آمن تمامًا، ويشتغل مباشرة من غير أي تسجيل حساب.
+        </p>
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+          <button id="ctaDownloadBtn" type="button" class="w-full sm:w-auto orange-btn text-white font-bold text-base px-9 py-4 rounded-2xl transition-all flex items-center justify-center gap-2.5">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/>
+            </svg>
+            <span>تحميل مباشر v4.2.0 APK</span>
+          </button>
+          <button id="downloadSourceBtn" type="button" class="w-full sm:w-auto px-7 py-4 rounded-2xl border border-white/15 bg-white/5 hover:bg-white/10 text-white font-bold text-sm transition-all flex items-center justify-center gap-2">
+            <svg class="w-4 h-4 text-brand-light" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+            </svg>
+            <span>تحميل سورس الصفحة (HTML)</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Termux Hosting Helper -->
+    <section id="termux" class="max-w-5xl mx-auto px-4 sm:px-6 pb-20 pt-4">
+      <div class="glass-card rounded-3xl p-6 sm:p-8 border border-white/10">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h3 class="text-lg font-extrabold text-white">تشغيل الصفحة مباشرة من Termux</h3>
+            <p class="text-xs sm:text-sm text-zinc-400">بعد ما تحفظ ملف الصفحة <code class="text-brand-light">index.html</code> في مجلدك على الموبايل، شغل الأمر ده:</p>
+          </div>
+          <button id="copyTermuxBtn" type="button" class="self-start sm:self-auto px-4 py-2 rounded-xl bg-white/10 hover:bg-brand/25 border border-white/15 text-xs font-bold text-white transition-colors">
+            نسخ الأمر
+          </button>
+        </div>
+        <pre dir="ltr" class="bg-obsidian rounded-2xl p-4 text-left text-xs sm:text-sm text-emerald-300 font-mono overflow-x-auto border border-white/5"><code id="termuxCmd">cd ~/storage/downloads && python3 -m http.server 8080</code></pre>
+        <p class="text-xs text-zinc-500 mt-3">وبعدها افتح المتصفح على <span dir="ltr" class="text-zinc-300 font-mono">http://localhost:8080</span> عشان تشوف الصفحة شغالة محليًا.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-white/5 py-8 text-center text-xs text-zinc-500">
+    <div class="max-w-6xl mx-auto px-4">
+      نبض بلاير — نموذج صفحة هبوط عصرية (RTL) جاهزة للتعديل والنشر.
+    </div>
+  </footer>
+
+  <!-- Floating PiP Mini Window (Hidden by default) -->
+  <div id="pipWindow" class="hidden fixed bottom-5 left-5 z-50 w-72 rounded-2xl bg-card/95 border border-brand/50 shadow-2xl shadow-black/70 backdrop-blur-xl overflow-hidden">
+    <div id="pipDragHandle" class="flex items-center justify-between px-3.5 py-2 bg-brand/15 border-b border-white/10 cursor-move select-none">
+      <span class="text-xs font-bold text-brand-light flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-brand animate-pulse"></span>
+        نافذة عائمة (اسحبني)
+      </span>
+      <button id="closePipBtn" type="button" aria-label="إغلاق النافذة العائمة" class="text-zinc-300 hover:text-white text-sm font-bold px-1.5">×</button>
+    </div>
+    <div class="p-3.5 flex items-center gap-3">
+      <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-orange-500 to-amber-700 flex items-center justify-center shrink-0">
+        <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1014 17V7h4V3h-6z"/></svg>
+      </div>
+      <div class="min-w-0 flex-1">
+        <div id="pipTitle" class="text-sm font-extrabold text-white truncate">ليلة هادئة</div>
+        <div class="text-[11px] text-zinc-400">تشغيل بالخلفية</div>
+      </div>
+      <button id="pipPlayBtn" type="button" aria-label="تشغيل أو إيقاف" class="w-10 h-10 rounded-full orange-btn text-white flex items-center justify-center shrink-0">
+        <svg id="pipPlayIcon" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Download Modal -->
+  <div id="downloadModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-3xl max-w-md w-full p-7 border border-brand/40 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-xl font-black text-white">تحميل نبض بلاير v4.2.0</h3>
+        <button id="closeModalBtn" type="button" class="text-zinc-400 hover:text-white text-2xl leading-none">&times;</button>
+      </div>
+      <p class="text-sm text-zinc-300 leading-relaxed mb-5">
+        هذه صفحة عرض (Template) جاهزة للربط برابط ملف الـ APK الخاص بك. استبدل حدث زر التحميل بالرابط المباشر لملف التطبيق على سيرفرك أو GitHub Releases.
+      </p>
+      <div class="rounded-2xl bg-obsidian p-4 border border-white/5 text-xs space-y-2 mb-6 font-mono" dir="ltr">
+        <div class="flex justify-between text-zinc-400"><span>File:</span><span class="text-white">NabdPlayer-v4.2.0.apk</span></div>
+        <div class="flex justify-between text-zinc-400"><span>Size:</span><span class="text-white">14.8 MB</span></div>
+        <div class="flex justify-between text-zinc-400"><span>Min Android:</span><span class="text-white">8.0 (Oreo)+</span></div>
+      </div>
+      <div class="flex gap-2.5">
+        <button id="simulateDownloadBtn" type="button" class="flex-1 orange-btn text-white font-bold py-3 rounded-xl text-sm">
+          محاكاة التحميل الآن
+        </button>
+        <button id="modalCancelBtn" type="button" class="px-5 py-3 rounded-xl border border-white/10 bg-white/5 text-zinc-200 font-bold text-sm hover:bg-white/10">
+          إغلاق
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-6 right-6 z-50 px-4 py-3 rounded-2xl bg-card border border-brand/50 text-white text-sm font-bold shadow-xl"></div>
+
+  <script>
+    (function () {
+      // ---------- State ----------
+      const tracks = [
+        { name: 'ليلة هادئة', sub: 'Ambient · 90 BPM', notes: [220, 261.63, 329.63, 293.66], tempo: 650, wave: 'sine' },
+        { name: 'نبض سريع', sub: 'Synth Beat · 122 BPM', notes: [196, 246.94, 293.66, 392, 329.63, 293.66], tempo: 320, wave: 'triangle' },
+        { name: 'وتر دافئ', sub: 'Lo-Fi Pad · 78 BPM', notes: [174.61, 220, 261.63, 349.23, 329.63], tempo: 520, wave: 'sine' },
+      ];
+
+      const eqPresets = {
+        flat:  { label: 'عادي',     values: [0, 0, 0, 0, 0] },
+        bass:  { label: 'بيس قوي',  values: [9, 6, 0, 2, 3] },
+        pop:   { label: 'بوب',      values: [-2, 3, 6, 4, -1] },
+        rock:  { label: 'روك',      values: [6, 3, -2, 5, 7] },
+        vocal: { label: 'صوت نقي',  values: [-4, 1, 7, 5, 2] },
+      };
+
+      const eqFreqs = [60, 230, 910, 3600, 14000];
+      let currentTrack = 0;
+      let isPlaying = false;
+      let elapsedSec = 0;
+      const trackDuration = 24;
+
+      // Web Audio refs
+      let audioCtx = null;
+      let masterGain = null;
+      let analyser = null;
+      let eqFilters = [];
+      let noteTimer = null;
+      let clockTimer = null;
+      let rafId = null;
+      let noteStep = 0;
+
+      // ---------- DOM ----------
+      const vizBarsContainer = document.getElementById('vizBars');
+      const heroWaveBars = Array.from(document.querySelectorAll('#heroWave span'));
+      const heroDisc = document.getElementById('heroDisc');
+      const nowPlayingTitle = document.getElementById('nowPlayingTitle');
+      const nowPlayingSub = document.getElementById('nowPlayingSub');
+      const pipTitle = document.getElementById('pipTitle');
+      const audioStatusBadge = document.getElementById('audioStatusBadge');
+      const progressFill = document.getElementById('progressFill');
+      const timeCurrent = document.getElementById('timeCurrent');
+      const mainPlayLabel = document.getElementById('mainPlayLabel');
+      const mainPlayIcon = document.getElementById('mainPlayIcon');
+      const heroPlayIcon = document.getElementById('heroPlayIcon');
+      const pipPlayIcon = document.getElementById('pipPlayIcon');
+      const volumeSlider = document.getElementById('volumeSlider');
+      const eqSliders = Array.from(document.querySelectorAll('.eq-band'));
+      const eqVals = Array.from(document.querySelectorAll('.eq-val'));
+      const activePresetLabel = document.getElementById('activePresetLabel');
+      const toastEl = document.getElementById('toast');
+
+      // Build 20 visualizer bars
+      const vizBars = [];
+      for (let i = 0; i < 20; i++) {
+        const b = document.createElement('span');
+        b.className = 'bar-anim flex-1 rounded-full bg-gradient-to-t from-orange-700 via-brand to-amber-300 opacity-85';
+        b.style.height = (18 + Math.round(Math.sin(i * 0.55) * 12 + 12)) + '%';
+        vizBarsContainer.appendChild(b);
+        vizBars.push(b);
+      }
+
+      const PLAY_SVG = '<path d="M8 5.14v14l11-7-11-7z"/>';
+      const PAUSE_SVG = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove('hidden');
+        clearTimeout(toastEl._t);
+        toastEl._t = setTimeout(() => toastEl.classList.add('hidden'), 2800);
+      }
+
+      function initAudio() {
+        if (audioCtx) {
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          return;
+        }
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) {
+          showToast('متصفحك لا يدعم Web Audio API');
+          return;
+        }
+        audioCtx = new AudioContextClass();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = parseFloat(volumeSlider.value) * 0.25;
+
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 64;
+
+        eqFilters = eqFreqs.map((freq, idx) => {
+          const f = audioCtx.createBiquadFilter();
+          f.type = idx === 0 ? 'lowshelf' : (idx === eqFreqs.length - 1 ? 'highshelf' : 'peaking');
+          f.frequency.value = freq;
+          f.Q.value = 1.2;
+          f.gain.value = parseFloat(eqSliders[idx].value);
+          return f;
+        });
+
+        for (let i = 0; i < eqFilters.length - 1; i++) {
+          eqFilters[i].connect(eqFilters[i + 1]);
+        }
+        eqFilters[eqFilters.length - 1].connect(masterGain);
+        masterGain.connect(analyser);
+        analyser.connect(audioCtx.destination);
+      }
+
+      function playOneNote() {
+        if (!audioCtx || !isPlaying) return;
+        const tr = tracks[currentTrack];
+        const freq = tr.notes[noteStep % tr.notes.length];
+        noteStep++;
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const sub = audioCtx.createOscillator();
+        const env = audioCtx.createGain();
+
+        osc.type = tr.wave;
+        osc.frequency.setValueAtTime(freq, now);
+
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(freq / 2, now);
+
+        env.gain.setValueAtTime(0.001, now);
+        env.gain.exponentialRampToValueAtTime(0.9, now + 0.05);
+        env.gain.exponentialRampToValueAtTime(0.001, now + tr.tempo / 1000 * 0.95);
+
+        osc.connect(env);
+        sub.connect(env);
+        env.connect(eqFilters[0]);
+
+        osc.start(now);
+        sub.start(now);
+        osc.stop(now + tr.tempo / 1000);
+        sub.stop(now + tr.tempo / 1000);
+      }
+
+      function animateViz() {
+        if (!isPlaying) return;
+        if (analyser) {
+          const data = new Uint8Array(analyser.frequencyBinCount);
+          analyser.getByteFrequencyData(data);
+          vizBars.forEach((bar, i) => {
+            const val = data[i % data.length] || 0;
+            const h = Math.max(12, Math.min(100, Math.round((val / 255) * 100)));
+            bar.style.height = h + '%';
+          });
+          heroWaveBars.forEach((bar, i) => {
+            const val = data[(i * 2) % data.length] || 0;
+            const h = Math.max(20, Math.min(100, Math.round((val / 255) * 100)));
+            bar.style.height = h + '%';
+          });
+        }
+        rafId = requestAnimationFrame(animateViz);
+      }
+
+      function syncPlayUI() {
+        mainPlayIcon.innerHTML = isPlaying ? PAUSE_SVG : PLAY_SVG;
+        heroPlayIcon.innerHTML = isPlaying ? PAUSE_SVG : PLAY_SVG;
+        pipPlayIcon.innerHTML = isPlaying ? PAUSE_SVG : PLAY_SVG;
+        mainPlayLabel.textContent = isPlaying ? 'إيقاف المعاينة' : 'تشغيل المعاينة';
+        audioStatusBadge.textContent = isPlaying ? 'يشتغل الآن' : 'متوقف';
+        audioStatusBadge.className = isPlaying
+          ? 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-brand/20 text-brand-light'
+          : 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-white/5 text-zinc-400';
+
+        heroDisc.classList.toggle('spin-playing', isPlaying);
+        heroDisc.classList.toggle('spin-paused', !isPlaying);
+      }
+
+      function stopAudio() {
+        isPlaying = false;
+        clearInterval(noteTimer);
+        clearInterval(clockTimer);
+        cancelAnimationFrame(rafId);
+        noteTimer = null;
+        clockTimer = null;
+        syncPlayUI();
+      }
+
+      function startAudio() {
+        initAudio();
+        if (!audioCtx) return;
+        clearInterval(noteTimer);
+        clearInterval(clockTimer);
+        cancelAnimationFrame(rafId);
+
+        isPlaying = true;
+        playOneNote();
+        noteTimer = setInterval(playOneNote, tracks[currentTrack].tempo);
+        clockTimer = setInterval(() => {
+          elapsedSec = (elapsedSec + 1) % (trackDuration + 1);
+          const pct = Math.min(100, Math.round((elapsedSec / trackDuration) * 100));
+          progressFill.style.width = pct + '%';
+          timeCurrent.textContent = '00:' + String(elapsedSec).padStart(2, '0');
+        }, 1000);
+        syncPlayUI();
+        animateViz();
+      }
+
+      function togglePlay() {
+        if (isPlaying) stopAudio();
+        else startAudio();
+      }
+
+      function selectTrack(index) {
+        currentTrack = (index + tracks.length) % tracks.length;
+        noteStep = 0;
+        elapsedSec = 0;
+        progressFill.style.width = '0%';
+        timeCurrent.textContent = '00:00';
+        const tr = tracks[currentTrack];
+        nowPlayingTitle.textContent = tr.name;
+        nowPlayingSub.textContent = tr.sub;
+        pipTitle.textContent = tr.name;
+
+        document.querySelectorAll('.track-btn').forEach((btn, i) => {
+          if (i === currentTrack) {
+            btn.className = 'track-btn p-3 rounded-2xl border border-brand bg-brand/15 text-right transition-all';
+          } else {
+            btn.className = 'track-btn p-3 rounded-2xl border border-white/10 bg-white/5 text-right hover:bg-white/10 transition-all';
+          }
+        });
+
+        if (isPlaying) startAudio();
+      }
+
+      function applyPreset(name) {
+        const preset = eqPresets[name];
+        if (!preset) return;
+        activePresetLabel.textContent = 'الوضع: ' + preset.label;
+        preset.values.forEach((v, i) => {
+          eqSliders[i].value = v;
+          eqVals[i].textContent = (v > 0 ? '+' : '') + v + ' dB';
+          if (eqFilters[i]) eqFilters[i].gain.value = v;
+        });
+        document.querySelectorAll('.preset-btn').forEach((btn) => {
+          const active = btn.dataset.preset === name;
+          btn.className = active
+            ? 'preset-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-brand text-white border border-brand transition-all'
+            : 'preset-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white/5 text-zinc-300 border border-white/10 hover:bg-white/10 transition-all';
+        });
+      }
+
+      // Bind audio controls
+      document.getElementById('mainPlayBtn').addEventListener('click', togglePlay);
+      document.getElementById('heroPlayBtn').addEventListener('click', togglePlay);
+      document.getElementById('pipPlayBtn').addEventListener('click', togglePlay);
+      document.getElementById('prevTrackBtn').addEventListener('click', () => selectTrack(currentTrack - 1));
+      document.getElementById('nextTrackBtn').addEventListener('click', () => selectTrack(currentTrack + 1));
+      document.getElementById('heroPrevBtn').addEventListener('click', () => selectTrack(currentTrack - 1));
+      document.getElementById('heroNextBtn').addEventListener('click', () => selectTrack(currentTrack + 1));
+
+      document.querySelectorAll('.track-btn').forEach((btn) => {
+        btn.addEventListener('click', () => selectTrack(parseInt(btn.dataset.track, 10)));
+      });
+
+      volumeSlider.addEventListener('input', () => {
+        if (masterGain) masterGain.gain.value = parseFloat(volumeSlider.value) * 0.25;
+      });
+
+      eqSliders.forEach((slider, idx) => {
+        slider.addEventListener('input', () => {
+          const val = parseFloat(slider.value);
+          eqVals[idx].textContent = (val > 0 ? '+' : '') + val + ' dB';
+          activePresetLabel.textContent = 'الوضع: مخصص';
+          if (eqFilters[idx]) eqFilters[idx].gain.value = val;
+        });
+      });
+
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+      });
+
+      document.querySelectorAll('.preset-jump').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          applyPreset(btn.dataset.preset);
+          document.getElementById('preview').scrollIntoView({ behavior: 'smooth' });
+          if (!isPlaying) startAudio();
+        });
+      });
+
+      // Mobile menu
+      const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+      const mobileMenu = document.getElementById('mobileMenu');
+      mobileMenuBtn.addEventListener('click', () => mobileMenu.classList.toggle('hidden'));
+      document.querySelectorAll('.mobile-link').forEach((l) => {
+        l.addEventListener('click', () => mobileMenu.classList.add('hidden'));
+      });
+
+      // Floating PiP window + drag
+      const pipWindow = document.getElementById('pipWindow');
+      document.getElementById('togglePipBtn').addEventListener('click', () => {
+        pipWindow.classList.remove('hidden');
+        showToast('تم تفعيل النافذة العائمة — جرب سحبها!');
+      });
+      document.getElementById('closePipBtn').addEventListener('click', () => {
+        pipWindow.classList.add('hidden');
+      });
+
+      const pipHandle = document.getElementById('pipDragHandle');
+      let dragging = false, offsetX = 0, offsetY = 0;
+      pipHandle.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button')) return;
+        dragging = true;
+        const rect = pipWindow.getBoundingClientRect();
+        offsetX = e.clientX - rect.left;
+        offsetY = e.clientY - rect.top;
+        pipWindow.style.right = 'auto';
+        pipWindow.style.bottom = 'auto';
+        pipWindow.style.left = rect.left + 'px';
+        pipWindow.style.top = rect.top + 'px';
+        pipHandle.setPointerCapture(e.pointerId);
+      });
+      pipHandle.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const x = Math.max(8, Math.min(window.innerWidth - pipWindow.offsetWidth - 8, e.clientX - offsetX));
+        const y = Math.max(8, Math.min(window.innerHeight - pipWindow.offsetHeight - 8, e.clientY - offsetY));
+        pipWindow.style.left = x + 'px';
+        pipWindow.style.top = y + 'px';
+      });
+      pipHandle.addEventListener('pointerup', () => { dragging = false; });
+
+      // Download Modal
+      const downloadModal = document.getElementById('downloadModal');
+      function openModal() { downloadModal.classList.remove('hidden'); }
+      function closeModal() { downloadModal.classList.add('hidden'); }
+      document.getElementById('navDownloadBtn').addEventListener('click', openModal);
+      document.getElementById('heroDownloadBtn').addEventListener('click', openModal);
+      document.getElementById('ctaDownloadBtn').addEventListener('click', openModal);
+      document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+      document.getElementById('modalCancelBtn').addEventListener('click', closeModal);
+      downloadModal.addEventListener('click', (e) => {
+        if (e.target === downloadModal) closeModal();
+      });
+      document.getElementById('simulateDownloadBtn').addEventListener('click', () => {
+        closeModal();
+        showToast('تمت المحاكاة — اربط الزر برابط APK الحقيقي للنشر');
+      });
+
+      // Download HTML source
+      document.getElementById('downloadSourceBtn').addEventListener('click', () => {
+        try {
+          const blob = new Blob(['<!DOCTYPE html>\n' + document.documentElement.outerHTML], { type: 'text/html;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'index.html';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          showToast('تم تنزيل سورس الصفحة index.html');
+        } catch (err) {
+          showToast('تعذر التنزيل التلقائي من المعاينة');
+        }
+      });
+
+      // Copy Termux command
+      document.getElementById('copyTermuxBtn').addEventListener('click', () => {
+        const text = document.getElementById('termuxCmd').textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast('تم نسخ أمر Termux')).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      });
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('تم نسخ أمر Termux');
+        } catch (e) {
+          showToast('انسخ الأمر يدويًا من المربع');
+        }
+        ta.remove();
+      }
+    })();
+  </script>
+</body>
+</html>
