@@ -250,8 +250,7 @@ public class MusicLibraryActivity extends Activity {
     private void togglePlayback() {
         Intent intent = new Intent(this, MusicPlaybackService.class);
         intent.setAction(MusicPlaybackService.ACTION_TOGGLE);
-        if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent);
-        else startService(intent);
+        startService(intent);
     }
 
     private void releasePlayer() {
