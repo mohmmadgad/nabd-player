@@ -3,6 +3,7 @@ package com.nabd.player;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ContentUris;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -233,45 +234,24 @@ public class MusicLibraryActivity extends Activity {
         if (index >= tracks.size()) index = 0;
         currentIndex = index;
         Track track = tracks.get(index);
-        releasePlayer();
         nowTitle.setText(track.title == null ? "بدون اسم" : track.title);
         nowArtist.setText(track.artist == null ? "فنان غير معروف" : track.artist);
-        playButton.setText("تحميل…");
-        player = new MediaPlayer();
-        prepared = false;
-        try {
-            player.setDataSource(this, track.uri);
-            player.setOnPreparedListener(mp -> {
-                prepared = true;
-                mp.start();
-                playButton.setText("إيقاف مؤقت");
-            });
-            player.setOnCompletionListener(mp -> playAt(currentIndex + 1));
-            player.setOnErrorListener((mp, what, extra) -> {
-                playButton.setText("تشغيل");
-                Toast.makeText(this, "تعذر تشغيل هذا الملف الصوتي", Toast.LENGTH_SHORT).show();
-                return true;
-            });
-            player.prepareAsync();
-        } catch (IOException | IllegalArgumentException e) {
-            playButton.setText("تشغيل");
-            Toast.makeText(this, "تعذر فتح الملف الصوتي", Toast.LENGTH_SHORT).show();
-        }
+        playButton.setText("تشغيل في الخلفية");
+        Intent intent = new Intent(this, MusicPlaybackService.class);
+        intent.setAction(MusicPlaybackService.ACTION_PLAY);
+        intent.putExtra(MusicPlaybackService.EXTRA_URI, track.uri.toString());
+        intent.putExtra(MusicPlaybackService.EXTRA_TITLE, track.title);
+        intent.putExtra(MusicPlaybackService.EXTRA_ARTIST, track.artist);
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent);
+        else startService(intent);
+        playButton.setText("إيقاف / استكمال");
     }
 
     private void togglePlayback() {
-        if (player == null || !prepared) {
-            if (currentIndex >= 0) playAt(currentIndex);
-            else if (!tracks.isEmpty()) playAt(0);
-            return;
-        }
-        if (player.isPlaying()) {
-            player.pause();
-            playButton.setText("استكمال");
-        } else {
-            player.start();
-            playButton.setText("إيقاف مؤقت");
-        }
+        Intent intent = new Intent(this, MusicPlaybackService.class);
+        intent.setAction(MusicPlaybackService.ACTION_TOGGLE);
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent);
+        else startService(intent);
     }
 
     private void releasePlayer() {
