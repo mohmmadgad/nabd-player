@@ -13,3 +13,10 @@ Run the existing GitHub Actions workflow (`Build APK`) or run `gradle assembleDe
 
 ## Current scope
 This is the first native playback milestone: local audio library and basic playback. Background playback controls/notification, playlists, seek bar, video playback, and a system audio equalizer are not included yet.
+
+
+## Version 4.3 - Background playback
+- Added MusicPlaybackService as a foreground media playback service.
+- Added Android MediaSession and a persistent media notification with play/pause actions.
+- Playback continues after MusicLibraryActivity is closed.
+- Added foreground media playback and notification permissions.
