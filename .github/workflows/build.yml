@@ -1,0 +1,22 @@
+name: Baba Dola Build
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - uses: actions/cache@v4
+        with:
+          path: /home/runner/.android/debug.keystore
+          key: baba-dola-signing-key-v2
+      - run: mkdir -p ~/.android && ls -la ~/.android/ || true
+      - run: gradle assembleDebug --no-daemon
+      - run: keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey 2>/dev/null | grep SHA256 || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Baba-Dola-APK
+          path: app/build/outputs/apk/debug/*.apk
