@@ -1,22 +1,17 @@
-# Nabd Player - Native music library update
+# Baba Dola Signature 3.0 – Foundation update
 
-This update keeps the existing RTL landing page and adds a native Android music library.
+## Changes
+- Added explicit LSPosed scopes for Android System UI, AOSP Launcher3, and the OPlus/Realme launcher package.
+- Launcher hooks now run only in the launcher processes; System UI hooks remain isolated to System UI.
+- Connected the custom Control Center activity to the main module screen so it can be opened directly.
+- Updated app version metadata to 3.0.
+- Added `.gitignore` rules for local signing material and build outputs.
 
-## What changed
-- Added a floating orange `مكتبتي الموسيقية` button to the existing WebView page.
-- Added a JavaScript bridge from the page to the Android app.
-- Added `MusicLibraryActivity`, which requests audio-library permission, reads local music through MediaStore, lists tracks, and plays/pause/skip tracks with Android MediaPlayer.
-- Added Android 13+ `READ_MEDIA_AUDIO` permission and legacy `READ_EXTERNAL_STORAGE` permission for Android 12L and earlier.
+## Important compatibility notes
+- The `com.oplus.launcher` scope is an additional candidate for OPlus/Realme-based software. Individual launcher internals can differ by firmware version; unsupported classes are skipped by the existing guarded hook code.
+- The custom Control Center is currently an in-app panel. It does not replace Android's native Quick Settings shade.
+- Test one LSPosed scope at a time. If System UI becomes unstable, disable the module from LSPosed Safe Mode and remove the System UI scope before continuing.
+- This source update has not been built on a real Android 15 device. GitHub Actions must confirm compilation, then test each feature on-device.
 
-## Build
-Run the existing GitHub Actions workflow (`Build APK`) or run `gradle assembleDebug` in an Android build environment.
-
-## Current scope
-This is the first native playback milestone: local audio library and basic playback. Background playback controls/notification, playlists, seek bar, video playback, and a system audio equalizer are not included yet.
-
-
-## Version 4.3 - Background playback
-- Added MusicPlaybackService as a foreground media playback service.
-- Added Android MediaSession and a persistent media notification with play/pause actions.
-- Playback continues after MusicLibraryActivity is closed.
-- Added foreground media playback and notification permissions.
+## Signing safety
+`signing.b64` was removed from this source archive because it contains PKCS#12 signing material. Do not commit signing keys or passwords to a public repository. If the file was already pushed to a public repository, treat that key as exposed and replace it before using it for releases.

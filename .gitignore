@@ -1,0 +1,8 @@
+# Local signing material and build outputs
+*.jks
+*.keystore
+signing.b64
+/local.properties
+.gradle/
+/build/
+/app/build/
